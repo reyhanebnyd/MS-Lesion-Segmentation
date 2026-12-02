@@ -4,6 +4,11 @@ Bachelor's project, Kharazmi University, Faculty of Mathematical Sciences
 and Computer Science (Spring 2025). This README is an English adaptation
 of the full report; the original (Persian) is at [`docs/MSProject.pdf`](docs/MSProject.pdf).
 
+> **Headline result (U-Net trained on real data only; validation set, epoch 30, threshold 0.2):**
+> Dice 0.782, IoU 0.643, precision 0.777, recall 0.788. Recomputed test-set numbers (53 images): pixel-pooled Dice 0.638, IoU 0.468
+> (see [§7.5](#75-model-results-on-test-data)). A controlled
+> with/without-synthetic-data comparison has **not** yet been run.
+
 ## Abstract
 
 This report describes a research project aimed at improving the
@@ -16,10 +21,10 @@ developed that creates new samples — with diverse shape, size and location
 analysis of existing plaque characteristics and extraction of the brain
 region; second, development of a pipeline for plaque deformation and
 synthetic data generation that uses Bezier curves and heatmaps for
-realistic placement; and third, training and evaluating a model to show
-the accuracy improvement gained from the generated data. Results show that
-adding the synthetic data to the original dataset significantly improves
-the model's performance at detecting plaques.
+realistic placement; and third, training and evaluating a segmentation model on the data. A U-Net
+trained on the real data only reached a validation Dice of 0.782 and a test
+Dice of 0.638. The synthetic data was not used for this model; whether it
+improves performance has not yet been tested (see Limitations and next steps).
 
 ## 1. Introduction
 
@@ -40,7 +45,10 @@ innovative synthetic data generation method.
 ## 2. Project Data
 
 Data from 250 patients was collected, each with roughly 25 depth slices of
-their brain shown in MRI images. Some of these images contain plaques;
+their brain shown in MRI images (about 6,250 slices in total). Only a
+1,350-slice subset was annotated and used as the project working set, and of
+those only the slices whose masks contain plaques (658 pairs) were kept for
+training (see §7.1). Some of these images contain plaques;
 some of those plaques are **active** and some **inactive**. Active plaques
 are the agent of the MS disease; inactive plaques pose no danger to the
 patient.
@@ -354,7 +362,7 @@ see that folder's README for the full correction.)
 
 To improve model accuracy and prevent overfitting, images whose
 corresponding mask has no plaque were removed, along with that mask. This
-reduced the usable data from 1350 to 658 pairs — consistent with the
+reduced the usable data from 1350 to 658 real pairs — consistent with the
 skewed count distribution described in Stage 2.
 
 ### 7.2 Finding a Suitable Model
@@ -376,13 +384,28 @@ this project: segmentation.
 |---|---|
 | ![U-Net architecture part 1](docs/assets/final_unet_architecture_part1.png) | ![U-Net architecture part 2](docs/assets/final_unet_architecture_part2.png) |
 
-- **Data split** — the original and generated synthetic data were split
-  into three sets:
-  1. **Train data** — 585 samples, used to train the model.
-  2. **Validation data** — 100 samples, used to monitor model performance
-     during training and prevent overfitting.
-  3. **Test data** — 35 samples, used for final evaluation of model
-     performance.
+- **Data split** — from the file names in the training folders
+  (`Train-Input1`, `Test-Input`) used by the final notebook:
+
+  | Set | Real images | Synthetic images | Total |
+  |---|---|---|---|
+  | Train | 585 | 0 | 585 |
+  | Validation | 100 | 0 | 100 |
+  | Test | 53 | 0 | 53 |
+
+  The 685 training/validation images are all original slices (ids 11–1350);
+  none of the ~1,500 generated `aug_*` files is in that folder. The test
+  images are ids 1351–1403, disjoint from training. **The reported U-Net
+  was therefore trained on real data only — it does not use the synthetic
+  data.** (The earlier README implied otherwise.)
+
+  Patient-level separation: file names are sequential (`A (N)`) with no
+  patient ID, so a split by patient cannot be verified. The test slices form
+  a separate contiguous block, so they are probably from different patients
+  than the training slices, but this is unconfirmed. Train/validation were
+  split by a random `train_test_split` (`random_state=42`) over slices, so
+  slices of one patient can appear in both; validation metrics may therefore
+  be optimistic.
 - **U-Net model** — chosen as the standard architecture for the image
   segmentation task. With its encoder-decoder layers, it can capture
   plaques' spatial features at different scales and produce the final
@@ -416,11 +439,10 @@ mis-transcribe:
   their boundaries with good precision.
 - **Accuracy** — the ratio of correctly classified pixels (plaque pixels
   correctly identified as plaque, background pixels correctly identified
-  as background) to total pixels. The model reached **99.6%** accuracy on
-  the validation set. This very high value is expected given the
-  imbalanced nature of the data (far fewer plaque pixels than background
-  pixels), but it still reflects strong performance on classifying
-  background pixels.
+  as background) to total pixels. The model reached 99.6% accuracy on
+  the validation set. **Accuracy is not informative here:** almost every
+  pixel is background, so a model predicting "no lesion" everywhere would
+  also score ~99%. Judge the model by Dice, IoU, precision and recall.
 - **Recall (sensitivity)** — the model's ability to find all the real
   plaques (true positive pixels). Especially important in medical
   diagnosis, where missing a plaque can lead to an incorrect diagnosis.
@@ -442,21 +464,39 @@ mis-transcribe:
 
 ### 7.5 Model Results on Test Data
 
-The report also gives a separate held-out test-set table (35 samples) —
-reproduced here with full confidence since these are plain decimal digits
-in the PDF, not numerals that needed un-reversing:
+The originally reported test numbers (Dice 0.7040, IoU 0.5432, precision
+0.3775, recall 0.3466) looked contradictory, since Dice is the harmonic mean
+of precision and recall. Re-running the saved model (`best_unet_model.h5`) on
+the test folder reproduced them exactly and explained them:
 
-| Metric | Value |
-|---|---|
-| Test Loss | 0.2960 |
-| Test Dice Score | 0.7040 |
-| Test IoU Score | 0.5432 |
-| Test Precision | 0.3775 |
-| Test Recall | 0.3466 |
-| Test Accuracy | 0.9985 |
+- **The test folder has 53 image-mask pairs, not 35, and 24 of them have an
+  empty mask.** (The "35 samples" in the earlier README was wrong.)
+- The notebook averaged Dice, precision and recall *per image*. For an image
+  with an empty mask and an empty prediction, Dice is 1 (the smoothing term),
+  but precision and recall are 0, so empty images pull precision/recall down
+  and push Dice up. That is why Dice (0.70) and P/R (0.38/0.35) disagree.
+- IoU was not measured; it was approximated as `Dice / (2 − Dice)`, which is
+  not valid for a per-image mean.
 
-Test precision/recall are notably lower than validation — worth keeping in
-mind given the test set is only 35 images. Two example predictions from
+Recomputed with one script, threshold 0.5, same model, 53 test images:
+
+| Metric | Pixel-pooled (all 53) | Per-image mean, lesion-containing images only (29) |
+|---|---|---|
+| Dice | 0.638 | 0.631 |
+| IoU | 0.468 | — |
+| Precision | 0.712 | 0.690 |
+| Recall | 0.578 | 0.633 |
+
+These are self-consistent and are the numbers to cite; the earlier 0.7040
+Dice should not be. Test performance is therefore clearly below the
+validation Dice of 0.782. Validation numbers come from the training
+callback (per-image mean, threshold 0.2) and have **not** been recomputed
+with this script. The test set is also small. The evaluation script used is
+[`04_model_training/evaluate_test.py`](04_model_training/evaluate_test.py)
+(`python evaluate_test.py --model best_unet_model.h5 --images Test-Input --masks Test-Mask`).
+
+
+Two example predictions from
 the report:
 
 | Example 1 | Example 2 |
@@ -467,11 +507,26 @@ the report:
 
 In this project, using techniques such as Bezier curves, scaling, and
 rotation, together with realistic compositing of the generated plaques
-with the background, we succeeded in generating new data (roughly 1500 new
-samples) that not only addresses the data-scarcity problem in the medical
-field, but also notably increased the diversity of the data. Using the
-U-Net model showed acceptable results across various metrics, indicating
-this is a good model for medical problems including segmentation.
+with the background, we generated roughly 1,500 new synthetic samples,
+increasing the diversity of the training data. The reported U-Net
+was trained on real data only (validation Dice 0.782, test Dice 0.638), so the
+benefit of the synthetic data remains to be shown (see below).
+
+## Limitations and next steps
+
+- The test set is small (53 images, 24 with empty masks); results are preliminary.
+- Validation metrics (per-image mean, threshold 0.2) have not yet been
+  recomputed with the same script as the test metrics.
+- The reported model uses no synthetic data (§7.3), and patient IDs are not
+  recorded, so a patient-level split cannot be verified; train/validation is
+  a random slice-level split.
+- A controlled comparison of training with vs. without synthetic lesions
+  using the same architecture and a real-only validation/test set has not
+  been run for the reported model. `04_model_training/train_with_augmentation.ipynb`
+  runs such a comparison, but with a different architecture; its result is
+  not reported here.
+- Future work: learned lesion generators (GAN or diffusion based) and
+  evaluation on public MS datasets such as ISBI 2015 and MSSEG.
 
 ## Project Structure
 
@@ -500,6 +555,9 @@ pip install -r requirements.txt
 
 The PyTorch and TensorFlow/Keras pieces are independent — you only need
 the dependency matching whichever brain-extraction implementation you use.
+(Brain extraction was implemented in PyTorch and the segmentation
+experiments in Keras/TensorFlow simply because those were the frameworks used
+at each stage; there is no technical dependency between them.)
 
 ## Data
 
@@ -509,5 +567,13 @@ mask folders, generated synthetic images, or trained model weights
 or too large for a git repo (100+ MB each). The illustrative images under
 `docs/assets/` are pre-made, de-identified result figures, not raw scans.
 
+## Reproducibility
 
-
+The results cannot be reproduced from this repository alone, because the
+patient data cannot be shared. To run the pipeline on a public dataset
+(e.g. ISBI 2015 or MSSEG FLAIR slices with lesion masks): export the FLAIR
+slices as images and masks as binary PNGs, run the brain-extraction stage
+(or supply brain masks), generate synthetic samples with
+`03_synthetic_data_generation/`, then point the path constants at the top of
+the notebooks in `04_model_training/` to your folders. Split by patient and
+keep synthetic images in the training set only.
