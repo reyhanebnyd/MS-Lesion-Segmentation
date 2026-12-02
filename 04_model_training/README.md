@@ -26,25 +26,23 @@ actually embedded in `../docs/MSProject.pdf`.
   `unet_metrics_log.csv` (same file saved under two names) almost exactly
   — e.g. `val_dice_score` ends at 0.7824 at epoch 30, matching the report's
   Dice-score figure. Its second cell loads the saved `best_unet_model.h5`
-  and evaluates it on the test set (this is where the report's test-set
-  table, reproduced in the root README, comes from). That second cell has
+  and evaluates it on the test set (this is where the report's original test-set
+  table came from; its per-image metric averaging is why those numbers were inconsistent). That second cell has
   messy duplicated imports/definitions — left as-is since it wasn't
   possible to execute/verify a rewrite here.
 
 ## Separate experiment: baseline vs. augmented comparison
 
-- **`train_with_augmentation.ipynb`** (from `model_augment.ipynb`) — a
-  **different, deeper** U-Net (256×256×1 input, 64→1024 channels — the
-  same architecture as `../01_brain_extraction/pytorch/model.py`, as a
-  Keras model instead). It trains this architecture twice in one run: once
-  on the original labeled data only, once on original+synthetic data
-  (`final_generated_input` / `final_generated_mask`, 1500 images total),
-  then explicitly prints `Improvement: combined_val_dice - baseline_val_dice`.
-  This is the notebook that actually demonstrates the headline claim of
-  the report (synthetic data improves plaque detection) — but note its
-  architecture does **not** match the one shown in the report's own
-  figures, so it reads as a separate validation experiment rather than the
-  source of the report's published numbers.
+- **`train_with_augmentation.ipynb`** (from `model_augment.ipynb`) — an
+  **unfinished** attempt at a with/without-synthetic comparison. It uses a
+  deeper U-Net (256×256×1 input, 64→1024 channels — the same architecture as
+  `../01_brain_extraction/pytorch/model.py`, as a Keras model) and is set up
+  to train it once on the original data and once on original+synthetic data
+  (`final_generated_input` / `final_generated_mask`, 1500 images). The saved
+  run stops in the first epoch with `ValueError: No gradients provided for
+  any variable`, because the Dice loss thresholds predictions (`> 0.5`),
+  which is not differentiable. No result was obtained, so the notebook does
+  **not** demonstrate any effect of the synthetic data.
 
 - **`train_baseline.ipynb`** (from `train_unet.ipynb`) — an earlier,
   **unfinished draft** of the same idea: it fully trains and reports a
@@ -69,18 +67,7 @@ read out of the PDF:
 | val_precision | 0.777 |
 | val_recall | 0.788 |
 
-**Test set** (from the report's own table, section 9.6 — clean decimal
-digits, high confidence):
-
-| Metric | Value |
-|---|---|
-| Test Loss | 0.2960 |
-| Test Dice Score | 0.7040 |
-| Test IoU Score | 0.5432 |
-| Test Precision | 0.3775 |
-| Test Recall | 0.3466 |
-| Test Accuracy | 0.9985 |
-
-Test precision/recall are notably lower than validation — worth keeping in
-mind given the test set is only 35 images. See the root README's Results
-section for the full writeup; this file is implementation detail.
+**Test set** — recomputed with `evaluate_test.py` (53 images, threshold 0.5,
+pixel-pooled): Dice 0.638, IoU 0.468, precision 0.712, recall 0.578. The
+notebook's own test cell averaged metrics per image, which is inconsistent
+when many masks are empty; see the root README (§7.5) for the full writeup.

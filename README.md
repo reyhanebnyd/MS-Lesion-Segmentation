@@ -1,7 +1,8 @@
 # MS Lesion Segmentation — Synthetic Data Augmentation
 
-Bachelor's project, Kharazmi University, Faculty of Mathematical Sciences
-and Computer Science (Spring 2025). This README is an English adaptation
+Bachelor's project (B.Sc. Computer Science, Ferdowsi University of Mashhad),
+carried out as a guest student at Kharazmi University, Faculty of Mathematical
+Sciences and Computer Science (Spring 2025). This README is an English adaptation
 of the full report; the original (Persian) is at [`docs/MSProject.pdf`](docs/MSProject.pdf).
 
 > **Headline result (U-Net trained on real data only, 53 held-out real test
@@ -16,14 +17,13 @@ of the full report; the original (Persian) is at [`docs/MSProject.pdf`](docs/MSP
 This report describes a research project aimed at improving the
 performance of deep learning models in diagnosing Multiple Sclerosis (MS)
 plaques in MRI images. The main challenge in this field is the lack of
-sufficient labeled data to train accurate models. To address this, an
-advanced synthetic data generation (data augmentation) method was
+sufficient labeled data to train accurate models. To address this, a
+synthetic data generation (data augmentation) method was
 developed that creates new samples — with diverse shape, size and location
-— from existing plaques. The method has three main stages: first, precise
-analysis of existing plaque characteristics and extraction of the brain
-region; second, development of a pipeline for plaque deformation and
-synthetic data generation that uses Bezier curves and heatmaps for
-realistic placement; and third, training and evaluating a segmentation model on the data. A U-Net
+— from existing plaques. The work has four stages: (1) extraction of the brain region; (2) analysis of
+existing plaque characteristics; (3) a pipeline for plaque deformation and
+synthetic data generation that uses Bezier curves and heatmaps for placement;
+and (4) training and evaluating a segmentation model. A U-Net
 trained on the real data only reached a validation Dice of 0.782 and a test
 Dice of 0.638. The synthetic data was not used for this model; whether it
 improves performance has not yet been tested (see Limitations and next steps).
@@ -37,20 +37,20 @@ the large volume of images and the small size of the plaques (lesions)
 within them, accurate and fast diagnosis is challenging. Today, deep
 learning segmentation models have become a powerful tool for automatically
 segmenting these plaques. Despite the high potential of these models,
-achieving the desired performance requires large and precisely labeled
+achieving the desired performance requires large and carefully labeled
 datasets. In medical imaging, collecting such data is costly and
 time-consuming, and is often accompanied by ethical constraints. This data
-scarcity causes models to perform poorly when they encounter new data. The
-present project aims to overcome this challenge by developing an
-innovative synthetic data generation method.
+scarcity can cause models to perform poorly when they encounter new data. The
+present project aims to overcome this challenge by developing a
+synthetic data generation method.
 
 ## 2. Project Data
 
 Data from 250 patients was collected, each with roughly 25 depth slices of
 their brain shown in MRI images (about 6,250 slices in total). Only a
 1,350-slice subset was annotated and used as the project working set, and of
-those only the slices whose masks contain plaques (658 pairs) were kept for
-training (see §7.1). Plaques in the data can be **active** or **inactive**.
+those only the slices whose masks contain plaques (685 pairs) were kept for
+training and validation (see §7.1). Plaques in the data can be **active** or **inactive**.
 Active plaques reflect current inflammation; inactive plaques are older
 lesions without current activity.
 
@@ -72,7 +72,7 @@ brighter.
   (appear bright), while inactive plaques do not enhance.
 - **Brain tissue appearance:** white matter is usually brighter than gray
   matter.
-- **Clinical use:** this sequence is useful for precise examination of
+- **Clinical use:** this sequence is useful for examination of
   brain anatomy, and for diagnosing tumors and lesions that become active
   (enhance) with contrast material such as gadolinium.
 
@@ -103,6 +103,7 @@ eliminate the need for gadolinium injection into the brain, because of its
 numerous short- and long-term side effects for the patient, and because of
 the high cost of this injection for both the patient and the hospital.
 This (parent) project has 4 phases; this report covers its 4th phase.
+Within this phase, the work is organized into four stages.
 This phase covers lesion segmentation and synthetic data generation only; it
 does not distinguish active from inactive plaques and does not itself replace
 gadolinium injection.
@@ -120,8 +121,8 @@ multi-stage approach was used for this purpose:
    region. This method is fast, but has low accuracy and often includes
    non-brain regions, or mistakenly excludes parts of the brain.
 2. **Manual correction with a GUI** — to fix the defects of the initial
-   masks, a simple graphical user interface was designed to allow manual,
-   precise correction of the mask boundaries.
+   masks, a simple graphical user interface was designed to allow manual
+   correction of the mask boundaries.
 3. **Model training** — a U-Net model was trained with the goal of
    automatically learning the brain boundaries.
 4. **Correction and retraining** — after the initial training, the
@@ -143,7 +144,7 @@ An example mask produced by the trained model:
 
 ## 5. Stage 2: Analysis and Feature Extraction of Plaques
 
-This stage deals with a precise, systematic analysis of the existing data.
+This stage deals with a systematic analysis of the existing data.
 The goal is to extract key features of the MS plaques to reach a deeper
 understanding of their characteristics. This knowledge is the main basis
 for generating realistic synthetic data in the next stage. The analysis
@@ -157,7 +158,7 @@ Code: [`02_plaque_analysis/`](02_plaque_analysis).
 Plaque masks were used to extract quantitative and spatial data.
 
 - **Plaque count distribution** — by counting the number of plaques in
-  each image, a precise statistical analysis was performed. The mean
+  each image, a statistical analysis was performed. The mean
   number of plaques per image was 4.37, with a standard deviation of 2.99.
   A skewness coefficient of 2.60 shows a positively asymmetric
   distribution — meaning most images have few plaques, while a limited
@@ -167,7 +168,7 @@ Plaque masks were used to extract quantitative and spatial data.
   Gaussian Mixture Model with 6 components was used to identify clusters.
   This analysis lets us identify specific brain regions where plaques
   occur more frequently. Finally, a **heatmap** was built as a 2D
-  histogram of the plaque distribution, giving a precise visual
+  histogram of the plaque distribution, giving a visual
   description of where plaques concentrate.
 
 | Plaque count histogram | GMM spatial clusters |
@@ -207,8 +208,8 @@ pixels inside each plaque.
 This stage is the main solution for overcoming the data-scarcity
 challenge. Plaques extracted from the original images are used as raw
 material to generate a large, diverse set of synthetic samples. The
-process is carried out in several key steps, each one increasing the
-realism of the synthetic images.
+process is carried out in several key steps, each one intended to make
+the synthetic images more realistic.
 
 Code: [`03_synthetic_data_generation/`](03_synthetic_data_generation).
 
@@ -236,7 +237,7 @@ visually logical. A probability-based approach was used:
   placement.
 
 The location of each new plaque is randomly sampled from this combined
-probability map. This approach ensures plaques are placed in regions that
+probability map. This approach aims to place plaques in regions that
 are both statistically consistent with real plaques and visually blend
 naturally with the background image.
 
@@ -270,7 +271,7 @@ plaques.
 ### 6.4 Shape Changing
 
 To create plaques with non-uniform, organic shapes, a radial
-shape-changing method based on **Bezier curves** was used. This precisely
+shape-changing method based on **Bezier curves** was used. This
 manipulates plaque boundaries, providing the geometric diversity needed
 for training the model.
 
@@ -284,8 +285,8 @@ for training the model.
   the **shape factor**, which determines the degree of shape change and
   produces geometric diversity across plaques.
 
-This process ensures synthetic plaques have diverse, realistic shapes and
-move away from the elliptical, repetitive look of reusing the same
+This process gives synthetic plaques more varied shapes and
+moves away from the elliptical, repetitive look of reusing the same
 original samples unmodified.
 
 Example synthetic output for each transformation (one new plaque composited
@@ -328,7 +329,7 @@ regular geometric shapes.
 ### 6.6 Determining Allowed Regions for Plaque Placement Using the Brain Mask
 
 To make sure synthetic plaques are placed naturally inside brain tissue —
-not outside it — the brain masks from Stage 1 are used as a precise guide
+not outside it — the brain masks from Stage 1 are used as a guide
 for determining allowed regions.
 
 - **Brain mask extraction** — in Stage 1 of the project, brain masks were
@@ -345,8 +346,8 @@ for determining allowed regions.
   excessive overlap between a new synthetic plaque and plaques already
   present in the destination image.
 
-Together, these measures make it possible to generate images that are not
-only visually realistic, but also **anatomically plausible**.
+Together, these measures are intended to make the generated images visually
+and anatomically plausible (not yet assessed by a radiologist).
 
 ## 7. Stage 4: Training the Model
 
@@ -358,10 +359,11 @@ Code: [`04_model_training/`](04_model_training) — specifically
 
 ### 7.1 Removing Data Without Plaques
 
-To improve model accuracy and prevent overfitting, images whose
-corresponding mask has no plaque were removed, along with that mask. This
-reduced the usable data from 1350 to 658 real pairs — consistent with the
-skewed count distribution described in Stage 2.
+To focus training on lesion appearance, images whose corresponding mask has
+no plaque were removed, along with that mask. This reduced the usable data
+from 1350 to 685 real pairs (665 slices had empty masks). The empty-mask
+filter was applied to the training/validation data only; the test set (ids
+1351–1403) was kept as is and includes 24 slices without lesions.
 
 ### 7.2 Finding a Suitable Model
 
@@ -375,8 +377,7 @@ issues.
 **U-Net** was ultimately selected
 (`keras_architecture_search/unet_lightweight_final.ipynb`) — a compact
 352×352×3 encoder-decoder (32→256 channels, with dropout). This
-architecture is well suited to medical imaging tasks, which is the goal of
-this project: segmentation.
+architecture is a standard choice for medical image segmentation.
 
 | U-Net architecture (`model.summary()`, part 1) | part 2 |
 |---|---|
@@ -417,12 +418,7 @@ this project: segmentation.
 ### 7.4 Reviewing Model Results
 
 The model was trained for 30 epochs, then evaluated on several criteria.
-The exact per-epoch numbers survived as `results/metrics_log.csv` (saved
-identically under two filenames) and match the report's own training
-curves almost exactly, so the **validation numbers below are read from
-that CSV** (final epoch, i.e. epoch 30) rather than transcribed from the
-PDF's text, which uses Persian-script numerals that are easy to
-mis-transcribe:
+Validation numbers are taken from `results/metrics_log.csv` (epoch 30):
 
 - **Dice coefficient** — a statistical measure of spatial similarity
   between two sets. In segmentation, it measures the overlap between the
@@ -431,27 +427,27 @@ mis-transcribe:
   `Dice(P, G) = 2·|P ∩ G| / (|P| + |G|)`
 
   The value ranges from 0 (no overlap) to 1 (complete overlap). The model
-  reached a Dice coefficient of **78.2%** on the validation set, indicating
+  reached a Dice coefficient of **0.782** on the validation set, indicating
   substantial overlap with the ground truth. This is a validation figure
   from a random slice-level split (see §7.3), so it may be optimistic.
 - **Accuracy** — the ratio of correctly classified pixels (plaque pixels
   correctly identified as plaque, background pixels correctly identified
-  as background) to total pixels. The model reached 99.6% accuracy on
+  as background) to total pixels. The model reached accuracy of 0.996 on
   the validation set. **Accuracy is not informative here:** almost every
   pixel is background, so a model predicting "no lesion" everywhere would
   also score ~99%. Judge the model by Dice, IoU, precision and recall.
 - **Recall (sensitivity)** — the model's ability to find all the real
   plaques (true positive pixels). Especially important in medical
   diagnosis, where missing a plaque can lead to an incorrect diagnosis.
-  The model reached **78.8%** recall on the validation set.
-- **Precision** — the model reached **77.7%** precision, meaning about
+  The model reached **0.788** recall on the validation set.
+- **Precision** — the model reached **0.777** precision, meaning about
   78% of the pixels the model classified as plaque were actually plaque —
   relatively few false positives.
 - **IoU (Jaccard score)** — similar to the Dice coefficient:
 
   `IoU(P, G) = |P ∩ G| / |P ∪ G|`
 
-  The model reached an IoU of **64.3%**. Lower than the Dice coefficient,
+  The model reached an IoU of **0.643**. Lower than the Dice coefficient,
   which is expected (IoU ≤ Dice for the same prediction), reflecting
   moderate-to-good boundary agreement on the validation set.
 
@@ -484,9 +480,8 @@ with this script. The test set is also small. The evaluation script used is
 [`04_model_training/evaluate_test.py`](04_model_training/evaluate_test.py)
 (`python evaluate_test.py --model best_unet_model.h5 --images Test-Input --masks Test-Mask`).
 
-
-Two example predictions from
-the report:
+Two example predictions from the report (whether they come from the validation
+or the test set was not recorded):
 
 | Example 1 | Example 2 |
 |---|---|
@@ -495,7 +490,7 @@ the report:
 ## 8. Conclusion
 
 In this project, using techniques such as Bezier curves, scaling, and
-rotation, together with realistic compositing of the generated plaques
+rotation, together with compositing of the generated plaques
 with the background, we generated roughly 1,500 synthetic samples.
 The reported U-Net was trained on real data only (validation Dice 0.782, test
 Dice 0.638); the effect of the synthetic data remains to be tested.
@@ -503,6 +498,9 @@ Dice 0.638); the effect of the synthetic data remains to be tested.
 ## Limitations and next steps
 
 - The test set is small (53 images, 24 with empty masks); results are preliminary.
+- The model never saw a lesion-free slice during training (empty-mask slices
+  were removed) but was tested on 24 of them. False positives on those slices
+  probably explain part of the drop from validation to test.
 - Validation metrics (per-image mean, threshold 0.2) have not yet been
   recomputed with the same script as the test metrics.
 - The reported model uses no synthetic data (§7.3), and patient IDs are not
@@ -511,8 +509,9 @@ Dice 0.638); the effect of the synthetic data remains to be tested.
 - A controlled comparison of training with vs. without synthetic lesions
   using the same architecture and a real-only validation/test set has not
   been run for the reported model. `04_model_training/train_with_augmentation.ipynb`
-  runs such a comparison, but with a different architecture; its result is
-  not reported here.
+  is an unfinished attempt at this comparison; it stops at the start of
+  training because the thresholded Dice loss provides no gradients, so no
+  result was obtained.
 - Future work: learned lesion generators (GAN or diffusion based) and
   evaluation on public MS datasets such as ISBI 2015 and MSSEG.
 
@@ -526,8 +525,8 @@ docs/                        full report (PDF) + illustrative figures (mostly ex
 02_plaque_analysis/           plaque statistics, centroid heatmap, GLCM texture features
 03_synthetic_data_generation/ the core synthetic-plaque pipeline
 04_model_training/
-  keras_architecture_search/  the DeepLabV3+ → U-Net model search from report section 9 (the model behind the report's results)
-  train_baseline.ipynb, train_with_augmentation.ipynb — a separate baseline-vs-augmented comparison, different architecture
+  keras_architecture_search/  the DeepLabV3+ → U-Net model search (report section 9, §7 here); the model behind the reported results
+  train_baseline.ipynb, train_with_augmentation.ipynb — an unfinished baseline-vs-augmented comparison (see Limitations)
 dataset_tools/                small housekeeping scripts (renaming, cropping, filtering pairs)
 results/                      training metric logs (CSV)
 ```
@@ -562,6 +561,6 @@ patient data cannot be shared. To run the pipeline on a public dataset
 (e.g. ISBI 2015 or MSSEG FLAIR slices with lesion masks): export the FLAIR
 slices as images and masks as binary PNGs, run the brain-extraction stage
 (or supply brain masks), generate synthetic samples with
-`03_synthetic_data_generation/`, then point the path constants at the top of
+`03_synthetic_data_generation/` (from training images only), then point the path constants at the top of
 the notebooks in `04_model_training/` to your folders. Split by patient and
 keep synthetic images in the training set only.
