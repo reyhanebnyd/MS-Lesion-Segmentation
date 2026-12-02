@@ -4,10 +4,12 @@ Bachelor's project, Kharazmi University, Faculty of Mathematical Sciences
 and Computer Science (Spring 2025). This README is an English adaptation
 of the full report; the original (Persian) is at [`docs/MSProject.pdf`](docs/MSProject.pdf).
 
-> **Headline result (U-Net trained on real data only; validation set, epoch 30, threshold 0.2):**
-> Dice 0.782, IoU 0.643, precision 0.777, recall 0.788. Recomputed test-set numbers (53 images): pixel-pooled Dice 0.638, IoU 0.468
-> (see [§7.5](#75-model-results-on-test-data)). A controlled
-> with/without-synthetic-data comparison has **not** yet been run.
+> **Headline result (U-Net trained on real data only, 53 held-out real test
+> images, threshold 0.5, pixel-pooled):** Dice 0.638, IoU 0.468,
+> precision 0.712, recall 0.578 (see [§7.5](#75-model-results-on-test-data)).
+> The validation numbers in §7.4 (Dice 0.782) come from the training callback
+> (per-image mean, threshold 0.2) and are not directly comparable. A
+> controlled with/without-synthetic-data comparison has **not** yet been run.
 
 ## Abstract
 
@@ -48,10 +50,9 @@ Data from 250 patients was collected, each with roughly 25 depth slices of
 their brain shown in MRI images (about 6,250 slices in total). Only a
 1,350-slice subset was annotated and used as the project working set, and of
 those only the slices whose masks contain plaques (658 pairs) were kept for
-training (see §7.1). Some of these images contain plaques;
-some of those plaques are **active** and some **inactive**. Active plaques
-are the agent of the MS disease; inactive plaques pose no danger to the
-patient.
+training (see §7.1). Plaques in the data can be **active** or **inactive**.
+Active plaques reflect current inflammation; inactive plaques are older
+lesions without current activity.
 
 ### 2.1 MRI Images Weighted with T1 and FLAIR
 
@@ -67,8 +68,8 @@ brighter.
 
 - **Main contrast:** in T1 images, fat appears bright (white), and fluids
   (such as cerebrospinal fluid, CSF) appear dark (black).
-- **After injection:** after gadolinium injection, inactive plaques become
-  invisible in the images, while active plaques appear bright and clear.
+- **After injection:** after gadolinium injection, active plaques enhance
+  (appear bright), while inactive plaques do not enhance.
 - **Brain tissue appearance:** white matter is usually brighter than gray
   matter.
 - **Clinical use:** this sequence is useful for precise examination of
@@ -102,6 +103,9 @@ eliminate the need for gadolinium injection into the brain, because of its
 numerous short- and long-term side effects for the patient, and because of
 the high cost of this injection for both the patient and the hospital.
 This (parent) project has 4 phases; this report covers its 4th phase.
+This phase covers lesion segmentation and synthetic data generation only; it
+does not distinguish active from inactive plaques and does not itself replace
+gadolinium injection.
 
 ## 4. Stage 1: Brain Region Extraction
 
@@ -219,8 +223,8 @@ visually logical. A probability-based approach was used:
   coordinates. Applying a Gaussian filter with a high standard deviation
   (sigma = 20.0) converts this distribution into a continuous, smooth map
   that highlights regions with a high prevalence of plaques.
-- **Texture map generation** — active plaques often appear in smooth,
-  uniform regions of the brain's white matter. To simulate this pattern, a
+- **Texture map generation** — the texture map favors smooth regions of
+  white matter, where plaques were most often observed in this dataset. A
   Sobel filter is used to build a texture map from the gradient of the
   destination image (the image the plaque will be placed onto). This map
   penalizes regions with sharp edges and detailed textures, and gives more
@@ -238,8 +242,8 @@ naturally with the background image.
 
 ### 6.2 Scaling
 
-Scaling is essential for creating plaques of different sizes, and helps
-the model be robust to size variation in real images.
+Scaling is essential for creating plaques of different sizes, and is
+intended to make the model more robust to size variation in real images.
 
 - **Random scale factor** — for each plaque, a random scale factor in the
   range (0.7, 1.5) is chosen. This wide range creates high size variety,
@@ -253,8 +257,8 @@ the model be robust to size variation in real images.
 ### 6.3 Rotation
 
 Rotation simulates the different orientations plaques can have in the
-brain, making the deep learning model more robust and precise regarding
-angular variation in real plaques.
+brain, intended to make the model more robust to angular variation in real
+plaques.
 
 - **Random rotation angle** — for each plaque, a random rotation angle in
   the range [−45°, 45°] is chosen, covering the diverse orientations
@@ -294,11 +298,9 @@ onto the same background FLAIR slice):
 ### 6.5 Realistic Compositing of Plaques with Background Images
 
 After the geometric changes, the most important step is compositing the
-synthetic plaques with the MRI background images so the result is
-completely indistinguishable from a real image. While advanced techniques
-such as Poisson blending exist for this purpose, this project's approach —
-a combination of simpler, efficient methods — achieved a similar result
-with higher efficiency:
+synthetic plaques with the MRI background images so the result looks
+as natural as possible. Simpler methods were chosen over more advanced
+techniques such as Poisson blending for efficiency:
 
 - **Soft-edged mask generation (feathered mask)** — to avoid sharp,
   artificial boundaries, a soft-edged mask is created for each plaque
@@ -344,7 +346,7 @@ for determining allowed regions.
   present in the destination image.
 
 Together, these measures make it possible to generate images that are not
-only visually realistic, but also **medically valid**.
+only visually realistic, but also **anatomically plausible**.
 
 ## 7. Stage 4: Training the Model
 
@@ -352,11 +354,7 @@ In this part, the goal is a model that can separate plaques from brain
 tissue and detect them.
 
 Code: [`04_model_training/`](04_model_training) — specifically
-`keras_architecture_search/`. (An earlier version of this README had the
-model-search notebooks filed under Stage 1 "brain extraction" by mistake;
-cross-checking their `model.summary()` output and training curves against
-the figures embedded in the report confirmed they belong here instead —
-see that folder's README for the full correction.)
+`keras_architecture_search/`.
 
 ### 7.1 Removing Data Without Plaques
 
@@ -397,7 +395,7 @@ this project: segmentation.
   none of the ~1,500 generated `aug_*` files is in that folder. The test
   images are ids 1351–1403, disjoint from training. **The reported U-Net
   was therefore trained on real data only — it does not use the synthetic
-  data.** (The earlier README implied otherwise.)
+  data.**
 
   Patient-level separation: file names are sequential (`A (N)`) with no
   patient ID, so a split by patient cannot be verified. The test slices form
@@ -409,7 +407,7 @@ this project: segmentation.
 - **U-Net model** — chosen as the standard architecture for the image
   segmentation task. With its encoder-decoder layers, it can capture
   plaques' spatial features at different scales and produce the final
-  mask with high accuracy.
+  mask.
 - **Training setup** — **Dice loss** was used as the criterion for
   measuring overlap between predicted and ground-truth masks, chosen
   because of the imbalanced nature of the data (the number of plaque
@@ -434,9 +432,8 @@ mis-transcribe:
 
   The value ranges from 0 (no overlap) to 1 (complete overlap). The model
   reached a Dice coefficient of **78.2%** on the validation set, indicating
-  high overlap and strong performance at identifying plaques — the model
-  correctly identified a large share of the real plaques and estimated
-  their boundaries with good precision.
+  substantial overlap with the ground truth. This is a validation figure
+  from a random slice-level split (see §7.3), so it may be optimistic.
 - **Accuracy** — the ratio of correctly classified pixels (plaque pixels
   correctly identified as plaque, background pixels correctly identified
   as background) to total pixels. The model reached 99.6% accuracy on
@@ -455,8 +452,8 @@ mis-transcribe:
   `IoU(P, G) = |P ∩ G| / |P ∪ G|`
 
   The model reached an IoU of **64.3%**. Lower than the Dice coefficient,
-  which is expected (IoU ≤ Dice for the same prediction), but still
-  indicates good performance at precisely segmenting the plaques.
+  which is expected (IoU ≤ Dice for the same prediction), reflecting
+  moderate-to-good boundary agreement on the validation set.
 
 | Dice | Accuracy | Recall | Precision | IoU |
 |---|---|---|---|---|
@@ -464,21 +461,15 @@ mis-transcribe:
 
 ### 7.5 Model Results on Test Data
 
-The originally reported test numbers (Dice 0.7040, IoU 0.5432, precision
-0.3775, recall 0.3466) looked contradictory, since Dice is the harmonic mean
-of precision and recall. Re-running the saved model (`best_unet_model.h5`) on
-the test folder reproduced them exactly and explained them:
+The test folder has 53 image-mask pairs, 24 of which have an empty mask.
+Metrics are computed with a single script (`evaluate_test.py`) using one
+threshold and one averaging method. Averaging Dice, precision and recall
+per image is misleading when many masks are empty: an empty mask with an
+empty prediction scores Dice 1 but precision and recall 0, so Dice and
+precision/recall stop being consistent. Pixel-pooled metrics avoid this, and
+IoU is computed directly rather than approximated from Dice.
 
-- **The test folder has 53 image-mask pairs, not 35, and 24 of them have an
-  empty mask.** (The "35 samples" in the earlier README was wrong.)
-- The notebook averaged Dice, precision and recall *per image*. For an image
-  with an empty mask and an empty prediction, Dice is 1 (the smoothing term),
-  but precision and recall are 0, so empty images pull precision/recall down
-  and push Dice up. That is why Dice (0.70) and P/R (0.38/0.35) disagree.
-- IoU was not measured; it was approximated as `Dice / (2 − Dice)`, which is
-  not valid for a per-image mean.
-
-Recomputed with one script, threshold 0.5, same model, 53 test images:
+Results (threshold 0.5, 53 test images):
 
 | Metric | Pixel-pooled (all 53) | Per-image mean, lesion-containing images only (29) |
 |---|---|---|
@@ -487,10 +478,8 @@ Recomputed with one script, threshold 0.5, same model, 53 test images:
 | Precision | 0.712 | 0.690 |
 | Recall | 0.578 | 0.633 |
 
-These are self-consistent and are the numbers to cite; the earlier 0.7040
-Dice should not be. Test performance is therefore clearly below the
-validation Dice of 0.782. Validation numbers come from the training
-callback (per-image mean, threshold 0.2) and have **not** been recomputed
+Test performance is lower than the validation Dice of 0.782. Validation numbers come from the training
+callback (per-image mean, threshold 0.2) and have not been recomputed
 with this script. The test set is also small. The evaluation script used is
 [`04_model_training/evaluate_test.py`](04_model_training/evaluate_test.py)
 (`python evaluate_test.py --model best_unet_model.h5 --images Test-Input --masks Test-Mask`).
@@ -507,10 +496,9 @@ the report:
 
 In this project, using techniques such as Bezier curves, scaling, and
 rotation, together with realistic compositing of the generated plaques
-with the background, we generated roughly 1,500 new synthetic samples,
-increasing the diversity of the training data. The reported U-Net
-was trained on real data only (validation Dice 0.782, test Dice 0.638), so the
-benefit of the synthetic data remains to be shown (see below).
+with the background, we generated roughly 1,500 synthetic samples.
+The reported U-Net was trained on real data only (validation Dice 0.782, test
+Dice 0.638); the effect of the synthetic data remains to be tested.
 
 ## Limitations and next steps
 
